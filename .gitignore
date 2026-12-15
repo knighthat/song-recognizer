@@ -1,0 +1,8 @@
+# Copyright (C) 2026 KnightHat
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+.gradle/
+.idea/
+.kotlin/
+build/
+local.properties
