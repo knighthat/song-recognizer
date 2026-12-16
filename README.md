@@ -4,6 +4,32 @@ Names a song from a few seconds of recorded sound. Kotlin Multiplatform, on
 [Ktor](https://ktor.io): Android, JVM (desktop), iOS, macOS, tvOS, watchOS, Linux, Windows,
 JavaScript and Wasm. For now the only source is Shazam.
 
+## Supported platforms
+
+| Platform | Targets | HTTP engine to use |
+|---|---|---|
+| Android (minSdk 24) | `android` | OkHttp |
+| JVM (desktop, server) | `jvm` | CIO |
+| iOS | `iosArm64`, `iosSimulatorArm64`, `iosX64` | Darwin |
+| macOS | `macosArm64` | Darwin |
+| tvOS | `tvosArm64`, `tvosSimulatorArm64` | Darwin |
+| watchOS | `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64` | Darwin |
+| Linux | `linuxX64`, `linuxArm64` | Curl |
+| Windows | `mingwX64` | WinHttp |
+| JavaScript | `js` (browser, Node.js) | Ktor's JS engine |
+| Wasm | `wasmJs` (browser, Node.js) | Ktor's JS engine |
+
+The library doesn't bring an engine: add one to your app and pass your own `HttpClient`. The ones
+above are what the examples use, any other that Ktor has for the target works too.
+
+Not supported: Intel Macs (`macosX64`), `tvosX64`, `watchosX64` and `watchosArm32`, which Kotlin no
+longer compiles, the Android NDK targets, which Kotlin has deprecated, and WASI.
+
+## Examples
+
+[`examples`](examples) has a small program for each kind of platform: desktop, Android, browser,
+Node.js, native Linux, Windows and macOS, and Apple devices.
+
 ## Use
 
 You record, the library turns the sound into a signature and looks it up. Hand it your `HttpClient`:

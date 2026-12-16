@@ -27,12 +27,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import io.ktor.util.PlatformUtils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 import kotlin.test.assertContains
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -165,6 +167,7 @@ class ShazamTest {
         assertEquals(Signature.of(noise()).uri, Signature.of(noise(30)).uri)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun secondLookupWaitsForTheGap() = runTest {
         val shazam = shazam { respond("", HttpStatusCode.NotFound) }
@@ -188,7 +191,9 @@ class ShazamTest {
         val boom = IllegalStateException("no network")
         val shazam = shazam { throw boom }
         val e = assertFailsWith<ShazamException> { shazam.recognize(noise(), SIGNATURE_RATE, US) }
-        assertEquals(boom, e.cause)
+        // By type and message: coroutines may hand over a copy, to recover the stack trace
+        val cause = assertIs<IllegalStateException>(e.cause)
+        assertEquals("no network", cause.message)
     }
 
     @Test
