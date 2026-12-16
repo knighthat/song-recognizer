@@ -26,11 +26,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import io.ktor.util.PlatformUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
+import kotlin.test.assertContains
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
@@ -44,9 +47,9 @@ class ShazamTest {
     private val UK = ShazamLocale("en", "GB", "Europe/London")
 
     /** 12 s of noise, the same every time. */
-    private fun noise(): ShortArray {
+    private fun noise(seconds: Int = 12): ShortArray {
         var seed = 12345
-        return ShortArray(SIGNATURE_RATE * 12) {
+        return ShortArray(SIGNATURE_RATE * seconds) {
             seed = seed * 1664525 + 1013904223
             (seed ushr 16).toShort()
         }
@@ -156,6 +159,112 @@ class ShazamTest {
             track
         )
     }
+
+    @Test
+    fun soundPastTwelveSecondsIsLeftOut() {
+        assertEquals(Signature.of(noise()).uri, Signature.of(noise(30)).uri)
+    }
+
+    @Test
+    fun secondLookupWaitsForTheGap() = runTest {
+        val shazam = shazam { respond("", HttpStatusCode.NotFound) }
+        shazam.recognize(noise(), SIGNATURE_RATE, US)
+        assertEquals(0, testScheduler.currentTime)
+
+        shazam.recognize(noise(), SIGNATURE_RATE, US)
+        // 3 s minus the sliver of real time that passed in between
+        assertTrue(testScheduler.currentTime in 2_000..3_000, "waited ${testScheduler.currentTime} ms")
+    }
+
+    @Test
+    fun serverErrorThrows() = runTest {
+        val shazam = shazam { respond("", HttpStatusCode.InternalServerError) }
+        val e = assertFailsWith<ShazamException> { shazam.recognize(noise(), SIGNATURE_RATE, US) }
+        assertContains(e.message.orEmpty(), "500")
+    }
+
+    @Test
+    fun unreachableServerThrowsWithTheCause() = runTest {
+        val boom = IllegalStateException("no network")
+        val shazam = shazam { throw boom }
+        val e = assertFailsWith<ShazamException> { shazam.recognize(noise(), SIGNATURE_RATE, US) }
+        assertEquals(boom, e.cause)
+    }
+
+    @Test
+    fun cancellationIsNotWrapped() = runTest {
+        val shazam = shazam { throw CancellationException("stop") }
+        assertFailsWith<CancellationException> { shazam.recognize(noise(), SIGNATURE_RATE, US) }
+    }
+
+    @Test
+    fun unreadableAnswerThrows() = runTest {
+        for (answer in listOf("not json", "[]")) {
+            val shazam = shazam { respond(answer, HttpStatusCode.OK, JSON_HEADERS) }
+            val e = assertFailsWith<ShazamException>(answer) {
+                shazam.recognize(noise(), SIGNATURE_RATE, US)
+            }
+            assertNotNull(e.cause)
+        }
+    }
+
+    @Test
+    fun emptyLocaleAsksForEnglishAndTheUs() = runTest {
+        var path = ""
+        var language: String? = null
+        val shazam = shazam { request ->
+            path = request.url.encodedPath
+            language = request.headers[HttpHeaders.ContentLanguage]
+            respond("", HttpStatusCode.NotFound)
+        }
+        shazam.recognize(noise(), SIGNATURE_RATE, ShazamLocale("", "", "UTC"))
+
+        assertTrue(path.startsWith("/discovery/v5/en/US/android/-/tag/"), path)
+        assertEquals("en_US", language)
+    }
+
+    @Test
+    fun answerWithoutTrackIsNoMatch() {
+        assertNull(Shazam.parse(Json.parseToJsonElement("""{"matches":[]}""").jsonObject))
+        assertNull(Shazam.parse(Json.parseToJsonElement("""{"track":null}""").jsonObject))
+    }
+
+    @Test
+    fun trackWithoutTitleIsNoMatch() {
+        assertNull(Shazam.parse(parseObject("""{"track":{"subtitle":"Neon Coast"}}""")))
+        assertNull(Shazam.parse(parseObject("""{"track":{"title":"  "}}""")))
+    }
+
+    @Test
+    fun bareTrackKeepsOnlyTheTitle() {
+        assertEquals(
+            ShazamTrack("Midnight Drive", "", null, null, null, false, null, null),
+            Shazam.parse(parseObject("""{"track":{"title":"Midnight Drive"}}"""))
+        )
+    }
+
+    @Test
+    fun missingPartsFallBack() {
+        val track = Shazam.parse(
+            parseObject(
+                """
+                {"track": {
+                  "title": "T", "subtitle": "A", "url": "https://www.shazam.com/track/1",
+                  "images": {"coverart": "https://example.com/c.jpg"},
+                  "hub": {"providers": [{"type": "SPOTIFY", "actions": [{"uri": "spotify:x"}]}]},
+                  "sections": [{"type": "LYRICS"}]
+                }}
+                """
+            )
+        )
+        assertEquals("https://example.com/c.jpg", track?.cover)
+        assertEquals("https://www.shazam.com/track/1", track?.shazamUrl)
+        assertNull(track?.album)
+        assertNull(track?.youTubeMusicSearch)
+        assertEquals(false, track?.explicit)
+    }
+
+    private fun parseObject(text: String) = Json.parseToJsonElement(text).jsonObject
 
     private fun shazam(
         handler: suspend io.ktor.client.engine.mock.MockRequestHandleScope.(io.ktor.client.request.HttpRequestData) -> io.ktor.client.request.HttpResponseData
