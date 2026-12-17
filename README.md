@@ -30,6 +30,41 @@ longer compiles, the Android NDK targets, which Kotlin has deprecated, and WASI.
 [`examples`](examples) has a small program for each kind of platform: desktop, Android, browser,
 Node.js, native Linux, Windows and macOS, and Apple devices.
 
+## Implement
+
+Releases are on [JitPack](https://jitpack.io/#knighthat/song-recognizer), one tag a day named
+`vYYYY.MM.DD` when something changed. Take the newest from the
+[releases](https://github.com/knighthat/song-recognizer/releases).
+
+Add the repository, in `settings.gradle.kts`:
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
+}
+```
+
+Then the library. In a Kotlin Multiplatform project, once, in the common source set:
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation("com.github.knighthat:song-recognizer:<version>")
+        }
+    }
+}
+```
+
+In an Android or a JVM only project, the same line goes in `dependencies { }`.
+
+JitPack builds on Linux, so there are no Apple artifacts (iOS, macOS, tvOS and watchOS). The
+group is `com.github.knighthat`, not `me.knighthat`.
+
 ## Use
 
 You record, the library turns the sound into a signature and looks it up. Hand it your `HttpClient`:

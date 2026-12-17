@@ -23,10 +23,42 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.android.kotlin.multiplatform.library)
+    // What JitPack builds, every target this machine can build is published
+    `maven-publish`
 }
 
 group = "me.knighthat"
-version = "0.1.0"
+// A release is a git tag, and JitPack gives its name here. Anything else is not a release.
+version = System.getenv("VERSION") ?: "1.0.0-SNAPSHOT"
+
+// The license goes with everything that is published, in the jars and in the POMs
+tasks.withType<Jar>().configureEach {
+    from(layout.projectDirectory.file("LICENSE")) { into("META-INF") }
+}
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom {
+        name = "song-recognizer"
+        description = "Names a song from a few seconds of recorded sound, from Kotlin Multiplatform"
+        url = "https://github.com/knighthat/song-recognizer"
+        licenses {
+            license {
+                name = "GNU General Public License, Version 3 or later"
+                url = "https://www.gnu.org/licenses/gpl-3.0.txt"
+            }
+        }
+        developers {
+            developer {
+                id = "knighthat"
+                name = "KnightHat"
+                url = "https://github.com/knighthat"
+            }
+        }
+        scm {
+            url = "https://github.com/knighthat/song-recognizer"
+            connection = "scm:git:https://github.com/knighthat/song-recognizer.git"
+        }
+    }
+}
 
 kotlin {
     android {
