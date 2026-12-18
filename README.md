@@ -32,18 +32,18 @@ Node.js, native Linux, Windows and macOS, and Apple devices.
 
 ## Implement
 
-Releases are on [JitPack](https://jitpack.io/#knighthat/song-recognizer), one tag a day named
-`vYYYY.MM.DD` when something changed. Take the newest from the
+Releases are on [Maven Central](https://central.sonatype.com/artifact/me.knighthat/song-recognizer),
+one version a day named `YYYY.MM.DD` when something changed. Take the newest from the
 [releases](https://github.com/knighthat/song-recognizer/releases).
 
-Add the repository, in `settings.gradle.kts`:
+Maven Central is a default repository in most projects. If yours doesn't have it, in
+`settings.gradle.kts`:
 
 ```kotlin
 dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io")
     }
 }
 ```
@@ -54,16 +54,13 @@ Then the library. In a Kotlin Multiplatform project, once, in the common source 
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("com.github.knighthat:song-recognizer:<version>")
+            implementation("me.knighthat:song-recognizer:<version>")
         }
     }
 }
 ```
 
 In an Android or a JVM only project, the same line goes in `dependencies { }`.
-
-JitPack builds on Linux, so there are no Apple artifacts (iOS, macOS, tvOS and watchOS). The
-group is `com.github.knighthat`, not `me.knighthat`.
 
 ## Use
 
